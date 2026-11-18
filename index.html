@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>thomatte.dev</title>
+<meta name="description" content="thomatte solutions, the makers of Agent Landline: phone calls for your AI assistant.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta property="og:title" content="thomatte.dev">
+<meta property="og:description" content="The makers of Agent Landline.">
+<meta property="og:url" content="https://thomatte.dev/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://thomatte.dev/img/handset.png">
+<link rel="canonical" href="https://thomatte.dev/">
+<link rel="icon" type="image/png" href="img/handset.png">
+<link rel="preload" href="fonts/ibm-plex-mono-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/handset.png" as="image">
+<style>
+  @font-face {
+    font-family: "Plex Mono";
+    src: url("fonts/ibm-plex-mono-400-normal.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+  }
+  :root {
+    --bg: #000;
+    --fg: #fff;
+    --dim: #8a8a8a;
+    --faint: #4a4a4a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body {
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    font: 400 clamp(16px, 2vw, 19px)/1.65 "Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Falling handsets sit behind everything and never catch clicks. */
+  #rain {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+  main, footer { position: relative; z-index: 1; }
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: clamp(56px, 18vh, 180px) 16px 48px;
+  }
+  .line { min-height: 1.65em; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; text-shadow: 0 0 6px #000, 0 0 14px #000; }
+  .cmd { color: var(--dim); }
+  .cmd::before { content: "$ "; color: var(--faint); }
+  .title {
+    font-size: clamp(44px, 10vw, 84px);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    margin: 0.1em 0 0.45em;
+  }
+  .lead { color: var(--fg); }
+  .soft { color: var(--dim); }
+  .gap { min-height: 1.2em; }
+  a { color: inherit; }
+  .cta {
+    display: inline-block;
+    margin-top: 0.5em;
+    padding: 0.5em 1em;
+    border: 1px solid var(--fg);
+    background: var(--bg);
+    text-decoration: none;
+    transition: background .15s, color .15s;
+  }
+  .cta:hover, .cta:focus-visible { background: var(--fg); color: var(--bg); outline: none; }
+  .caret {
+    display: inline-block;
+    width: 0.6em;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: -0.18em;
+    background: var(--fg);
+    animation: blink 1.05s steps(1) infinite;
+  }
+  .title .caret { height: 0.85em; vertical-align: -0.05em; width: 0.5em; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .hidden { visibility: hidden; }
+  footer {
+    width: 100%;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 24px 16px 32px;
+    font-size: 13px;
+    color: var(--dim);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+  }
+  footer a { color: var(--dim); text-decoration: none; }
+  footer a:hover { color: var(--fg); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<main>
+  <!-- Full text in the page for crawlers, screen readers and visitors without JavaScript. -->
+  <div id="screen">
+    <p class="line cmd">whoami</p>
+    <h1 class="line title">thomatte.dev</h1>
+    <p class="line lead">The makers of Agent Landline.</p>
+    <p class="line soft">Your AI assistant makes the phone call.</p>
+    <p class="line gap"></p>
+    <p class="line"><a class="cta" href="https://agentlandline.dev">→ agentlandline.dev</a></p>
+  </div>
+</main>
+<footer>
+  <span>© <span id="year">2026</span> thomatte solutions UG (haftungsbeschränkt)</span>
+  <a href="mailto:hello@thomatte.dev">hello@thomatte.dev</a>
+  <a href="/impressum/" lang="de">Impressum</a>
+  <a href="/datenschutz/" lang="de">Datenschutz</a>
+  <a href="/imprint/">Imprint</a>
+  <a href="/privacy/">Privacy</a>
+</footer>
+<script>
+(function () {
+  document.getElementById("year").textContent = new Date().getFullYear();
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- Handset rain ---------- */
+  var canvas = document.getElementById("rain");
+  var ctx = canvas.getContext("2d");
+  var img = new Image();
+  var drops = [], w = 0, h = 0, dpr = 1, last = 0, raf = 0;
+
+  function makeDrop(anywhere) {
+    // Three depths: far ones are smaller, slower and fainter.
+    var depth = Math.random();
+    var size = 18 + depth * 34;                 // drawn width in CSS px
+    return {
+      x: Math.random() * w,
+      y: anywhere ? Math.random() * h : -size * 1.4 - Math.random() * h * 0.5,
+      size: size,
+      speed: 14 + depth * 34,                   // px per second
+      alpha: 0.07 + depth * 0.13,
+      rot: (Math.random() - 0.5) * 0.9,
+      spin: (Math.random() - 0.5) * 0.18,       // rad per second
+      sway: 6 + Math.random() * 14,
+      phase: Math.random() * Math.PI * 2
+    };
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth; h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var target = Math.max(16, Math.min(40, Math.round((w * h) / 26000)));
+    while (drops.length < target) drops.push(makeDrop(true));
+    drops.length = target;
+    drops.sort(function (a, b) { return a.size - b.size; });
+  }
+
+  function draw(t) {
+    var dt = last ? Math.min((t - last) / 1000, 0.05) : 0;
+    last = t;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var ratio = img.naturalHeight / img.naturalWidth;
+    for (var i = 0; i < drops.length; i++) {
+      var d = drops[i];
+      d.y += d.speed * dt;
+      d.rot += d.spin * dt;
+      d.phase += dt * 0.6;
+      var dh = d.size * ratio;
+      if (d.y - dh > h) { var n = makeDrop(false); n.size = d.size; n.speed = d.speed; n.alpha = d.alpha; drops[i] = d = n; }
+      ctx.save();
+      ctx.globalAlpha = d.alpha;
+      ctx.translate(d.x + Math.sin(d.phase) * d.sway, d.y);
+      ctx.rotate(d.rot);
+      ctx.drawImage(img, -d.size / 2, -dh / 2, d.size, dh);
+      ctx.restore();
+    }
+    if (!reduced) raf = requestAnimationFrame(draw);
+  }
+
+  function start() {
+    resize();
+    if (reduced) { draw(0); return; }        // a still, scattered pattern
+    cancelAnimationFrame(raf);
+    last = 0;
+    raf = requestAnimationFrame(draw);
+  }
+
+  img.onload = start;
+  img.src = "img/handset.png";
+  window.addEventListener("resize", function () { resize(); if (reduced) draw(0); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) cancelAnimationFrame(raf);
+    else if (!reduced && img.complete) { last = 0; raf = requestAnimationFrame(draw); }
+  });
+
+  /* ---------- Typewriter ---------- */
+  if (reduced) return;
+  var screen = document.getElementById("screen");
+  var lines = Array.prototype.slice.call(screen.children);
+  var copy = screen.cloneNode(true);
+  copy.id = "";
+  copy.className = "sr-only";
+  screen.parentNode.insertBefore(copy, screen);
+  screen.setAttribute("aria-hidden", "true");
+  var links = screen.querySelectorAll("a");
+  Array.prototype.forEach.call(links, function (a) { a.tabIndex = -1; });
+
+  var jobs = lines.map(function (line) {
+    var nodes = [];
+    var walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) nodes.push({ node: walker.currentNode, text: walker.currentNode.nodeValue });
+    nodes.forEach(function (n) { n.node.nodeValue = ""; });
+    line.classList.add("hidden");
+    return { line: line, nodes: nodes, cmd: line.classList.contains("cmd"), big: line.classList.contains("title") };
+  });
+
+  var caret = document.createElement("span");
+  caret.className = "caret";
+  var done = false, timer = null;
+
+  function reveal() {
+    if (copy.parentNode) copy.parentNode.removeChild(copy);
+    screen.removeAttribute("aria-hidden");
+    Array.prototype.forEach.call(links, function (a) { a.removeAttribute("tabindex"); });
+  }
+  function finish() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    jobs.forEach(function (j) {
+      j.line.classList.remove("hidden");
+      j.nodes.forEach(function (n) { n.node.nodeValue = n.text; });
+    });
+    jobs[jobs.length - 1].line.appendChild(caret);
+    reveal();
+  }
+
+  var li = 0, ni = 0, ci = 0;
+  function step() {
+    if (done) return;
+    if (li >= jobs.length) { done = true; reveal(); return; }
+    var job = jobs[li];
+    job.line.classList.remove("hidden");
+    var n = job.nodes[ni];
+    if (!n) {
+      li++; ni = 0; ci = 0;
+      timer = setTimeout(step, job.cmd ? 420 : job.big ? 520 : 260);
+      return;
+    }
+    n.node.parentNode.insertBefore(caret, n.node.nextSibling);
+    if (ci < n.text.length) {
+      ci++;
+      n.node.nodeValue = n.text.slice(0, ci);
+      var ch = n.text.charAt(ci - 1);
+      var delay = job.cmd ? 60 + Math.random() * 60 : job.big ? 90 + Math.random() * 70 : 22 + Math.random() * 30;
+      if (ch === "." && !job.big) delay += 140;
+      timer = setTimeout(step, delay);
+    } else {
+      ni++; ci = 0;
+      step();
+    }
+  }
+
+  document.addEventListener("keydown", finish, { once: true });
+  screen.addEventListener("click", function (e) {
+    if (!done) { e.preventDefault(); finish(); }
+  });
+  timer = setTimeout(step, 500);
+})();
+</script>
+</body>
+</html>
